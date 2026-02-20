@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Save & Cycle - Ubon Full Authentic Version</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <style>
+        :root { 
+            --primary: #58D68D; --secondary: #FF85A2; --warning: #F7DC6F; 
+            --info: #5DADE2; --neon-purple: #A259FF; --white: #FFFFFF; --bg: #F4F7F6;
+        }
+        * { box-sizing: border-box; font-family: 'Mitr', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { margin: 0; background: var(--bg); color: #2C3E50; overflow-x: hidden; }
+        
+        .app-shell { width: 100vw; min-height: 100vh; display: flex; flex-direction: column; position: relative; }
+
+        /* --- Auth Overlay UI --- */
+        .auth-overlay {
+            position: fixed; inset: 0; background: var(--primary); z-index: 5000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px; text-align: center;
+        }
+        .auth-card { background: white; padding: 25px; border-radius: 25px; width: 100%; max-width: 400px; box-shadow: 0 10px 20px rgba(0,0,0,0.1); color: #333; }
+        .auth-card input { width: 100%; padding: 12px; margin: 10px 0; border-radius: 12px; border: 1px solid #ddd; font-size: 1rem; }
+        .btn-main { width: 100%; padding: 15px; border-radius: 15px; border: none; font-weight: 600; cursor: pointer; font-size: 1rem; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .btn-main:active { transform: scale(0.98); opacity: 0.9; }
+
+        /* --- Scan Animation Effects (ปรับปรุงตามสั่ง) --- */
+        .scan-container { position: relative; width: 100%; height: 200px; background: #111; border-radius: 20px; overflow: hidden; margin-bottom: 20px; border: 3px solid rgba(255,255,255,0.2); }
+        .scan-line { width: 100%; height: 3px; background: var(--primary); position: absolute; top: 0; left: 0; box-shadow: 0 0 15px var(--primary); animation: scanLineMove 2s infinite linear; z-index: 10; }
+        @keyframes scanLineMove { 0% { top: 0%; } 100% { top: 100%; } }
+        .scan-bg-icon { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: rgba(255,255,255,0.1); font-size: 5rem; }
+
+        /* --- Header --- */
+        header { padding: 20px; background: white; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .logo { font-size: 1.5rem; font-weight: 700; color: var(--primary); cursor: pointer; display: flex; align-items: center; gap: 8px; border: none; background: none; outline: none; }
+
+        /* --- [จุดแก้ไขที่ 2] Marquee: ให้โทรโข่งทับข้อความ --- */
+        .marquee-container { 
+            background: var(--warning); margin: 15px; padding: 10px; border-radius: 15px; 
+            display: flex; align-items: center; border: 2px solid #edc939; overflow: hidden; 
+            position: relative; 
+        }
+        .marquee-icon-box {
+            background: var(--warning); /* สีทึบบังข้อความ */
+            padding-right: 12px;
+            z-index: 20; /* อยู่ชั้นบน */
+            position: relative;
+            display: flex; align-items: center;
+            box-shadow: 5px 0 10px var(--warning); 
+        }
+        .marquee-text-box { flex: 1; overflow: hidden; display: flex; z-index: 10; }
+        .marquee-text { white-space: nowrap; animation: scroll 15s linear infinite; font-size: 0.9rem; font-weight: 500; }
+        @keyframes scroll { 0% { transform: translateX(100%); } 100% { transform: translateX(-150%); } }
+
+        /* --- Home Elements --- */
+        .points-section { background: white; margin: 0 15px 20px; padding: 25px; border-radius: 25px; text-align: center; border: 2px solid #eee; position: relative; }
+        .badge-row { display: flex; justify-content: center; gap: 15px; margin-bottom: 15px; }
+        .badge { width: 50px; height: 50px; border-radius: 50%; background: #f0f0f0; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; color: #ccc; border: 2px solid #ddd; cursor: pointer; transition: 0.3s; }
+        .badge.active { background: var(--warning); color: white; border-color: white; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        
+        .progress-container { background: #eee; height: 10px; border-radius: 10px; margin: 20px 0 5px; overflow: hidden; }
+        .progress-fill { width: 0%; height: 100%; background: linear-gradient(90deg, var(--primary), var(--info)); transition: 1.5s cubic-bezier(0.17, 0.67, 0.83, 0.67); }
+
+        .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding: 0 15px 100px; }
+        .menu-box { padding: 30px 15px; border-radius: 25px; text-align: center; color: white; cursor: pointer; transition: 0.2s; }
+        .menu-box:active { transform: scale(0.95); }
+        .bg-pink { background: var(--secondary); box-shadow: 0 6px 0 #e87691; }
+        .bg-blue { background: var(--info); box-shadow: 0 6px 0 #4ea1d1; }
+        .bg-purple { background: #9B59B6; box-shadow: 0 6px 0 #884ea0; }
+        .bg-neon { background: var(--neon-purple); box-shadow: 0 6px 0 #8a3ffc; }
+
+        .page { display: none; padding: 15px 15px 100px; animation: fadeIn 0.4s ease-out; }
+        .active-page { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- Map & Lists --- */
+        #map-box { height: 300px; border-radius: 20px; border: 4px solid white; margin-bottom: 15px; z-index: 1; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .loc-item { background: white; padding: 15px; border-radius: 20px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; border-left: 6px solid var(--info); }
+        .tag { font-size: 0.7rem; padding: 2px 8px; border-radius: 5px; color: white; font-weight: 700; margin-left: 5px; }
+        
+        /* [จุดแก้ไขที่ 4] เพิ่มสไตล์สถานะและปุ่มนำทาง */
+        .status-badge { font-size: 0.65rem; padding: 3px 8px; border-radius: 12px; font-weight: 600; margin-top: 5px; display: inline-block; }
+        .st-on { background: #E8F8F5; color: #1abc9c; }
+        .st-off { background: #FDEDEC; color: #e74c3c; }
+        .btn-nav-go { background: var(--primary); color: white; border: none; padding: 8px 12px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+
+        /* --- Modal --- */
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 9999; align-items: center; justify-content: center; padding: 20px; }
+        .modal-card { background: white; padding: 30px; border-radius: 30px; width: 100%; max-width: 400px; text-align: center; position: relative; }
+
+        /* --- Navigation --- */
+        nav { position: fixed; bottom: 0; width: 100%; background: white; display: flex; padding: 15px 0; border-top: 1px solid #eee; z-index: 4000; }
+        nav div { flex: 1; text-align: center; color: #bbb; font-size: 0.8rem; cursor: pointer; transition: 0.3s; }
+        nav div.active-nav { color: var(--primary); font-weight: 600; }
+    </style>
+</head>
+<body>
+
+<div class="app-shell">
+    <div id="auth-start" class="auth-overlay">
+        <i class="fas fa-recycle fa-6x" style="color: white; margin-bottom: 20px;"></i>
+        <h1 style="color: white; margin: 0; font-size: 2.2rem; letter-spacing: -1px;">Save & Cycle</h1>
+        <p style="color: white; opacity: 0.9; margin-bottom: 30px; font-weight: 300;">อุบลราชธานี เมืองแห่งการรีไซเคิล</p>
+        <div class="auth-card">
+            <button class="btn-main" style="background: var(--primary); color: white; margin-bottom: 15px;" onclick="simulateAuthLogin('scan')">
+                <i class="fas fa-qrcode"></i> สแกนหน้าตู้ (Login)
+            </button>
+            <button class="btn-main" style="background: #f0f0f0; color: #333;" onclick="showAuth('login')">
+                <i class="fas fa-user"></i> เข้าสู่ระบบด้วยรหัสสมาชิก
+            </button>
+            <p style="font-size: 0.8rem; color: #999; margin-top: 15px;">ยังไม่มีบัญชี? <u onclick="showAuth('reg')" style="color: var(--primary); cursor: pointer; font-weight: 600;">ลงทะเบียนที่นี่</u></p>
+        </div>
+    </div>
+
+    <div id="auth-login" class="auth-overlay" style="display: none; background: white;">
+        <h2 style="color: #333;">ยินดีต้อนรับกลับมา</h2>
+        <p style="color: #777; font-size: 0.9rem;">กรอกรหัสสมาชิกเพื่อดำเนินการต่อ</p>
+        <div class="auth-card" style="box-shadow: none;">
+            <div style="text-align: left;">
+                <label style="font-size: 0.8rem; color: #aaa; margin-left: 5px;">Member ID</label>
+                <input type="text" id="user-id-input" placeholder="UBON-XXXX">
+            </div>
+            <button class="btn-main" style="background: var(--primary); color: white; margin-top: 10px;" onclick="simulateAuthLogin('id')">เข้าสู่ระบบ</button>
+            <button class="btn-main" style="background: none; color: #999;" onclick="showAuth('start')">ย้อนกลับ</button>
+        </div>
+    </div>
+
+    <div id="auth-reg" class="auth-overlay" style="display: none; background: white;">
+        <h2 style="color: #333;">สมัครสมาชิกใหม่</h2>
+        <div class="auth-card" style="box-shadow: none;">
+            <input type="text" placeholder="ชื่อ-นามสกุล">
+            <input type="number" placeholder="เบอร์โทรศัพท์">
+            <input type="text" placeholder="เขตพื้นที่ (เช่น ในเมือง, วาริน)">
+            <button class="btn-main" style="background: var(--primary); color: white; margin-top: 10px;" onclick="doLogin(true)">สร้างบัญชี </button>
+            <button class="btn-main" style="background: none; color: #999;" onclick="showAuth('start')">ย้อนกลับ</button>
+        </div>
+    </div>
+
+    <header>
+        <button class="logo" onclick="confirmLogout()">
+            <i class="fas fa-recycle"></i>
+            <span>Save & Cycle</span>
+        </button>
+        <div id="display-id" style="font-size: 0.8rem; background: #333; color: white; padding: 5px 12px; border-radius: 10px; font-weight: 500;">ID: UBON-5567</div>
+    </header>
+
+    <div id="home" class="page active-page">
+        <div class="marquee-container">
+            <div class="marquee-icon-box">
+                <i class="fas fa-bullhorn" style="color: #d35400;"></i>
+            </div>
+            <div class="marquee-text-box">
+                <div class="marquee-text">
+                    สิทธิพิเศษ: ตู้ทุ่งศรีเมือง และ ตลาดวารินฯ วันนี้แต้ม X2 | ของรางวัลใหม่ "คูปองเซ็นทรัล" และ "ตั๋วหนัง" อัปเดตแล้ว!
+                </div>
+            </div>
+        </div>
+
+        <div class="points-section">
+            <div class="badge-row">
+                <div class="badge active" onclick="openBadge('seed')"><i class="fas fa-seedling"></i></div>
+                <div class="badge" id="badge-pro" onclick="openBadge('pro')"><i class="fas fa-medal"></i></div>
+                <div class="badge" id="badge-hero" onclick="openBadge('hero')"><i class="fas fa-crown"></i></div>
+            </div>
+            <p style="margin: 0; color: #999; font-size: 0.85rem;">แต้มสะสมปัจจุบัน</p>
+            <div style="font-size: 3.8rem; font-weight: 700; color: var(--primary); line-height: 1;" id="pts-val">0</div>
+            <div style="color: #2ECC71; font-size: 0.85rem; margin-top: 5px;" id="co2-val">ช่วยโลกสะสม: 0.00 kg/CO2</div>
+            
+            <div class="progress-container"><div class="progress-fill" id="p-bar"></div></div>
+            <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: #bbb;">
+                <span>เลเวลปัจจุบัน</span>
+                <span id="next-goal">เป้าหมาย: 1,000 แต้ม</span>
+            </div>
+        </div>
+
+        <div class="menu-grid">
+            <div class="menu-box bg-pink" onclick="runScanner()"><i class="fas fa-camera fa-2x"></i><br><br>สแกนทิ้งขยะ</div>
+            <div class="menu-box bg-blue" onclick="navTo('map')"><i class="fas fa-map-marker-alt fa-2x"></i><br><br>หาตู้ใกล้คุณ</div>
+            <div class="menu-box bg-purple" onclick="navTo('gift')"><i class="fas fa-gift fa-2x"></i><br><br>แลกของรางวัล</div>
+            <div class="menu-box bg-neon" onclick="checkRank()"><i class="fas fa-trophy fa-2x"></i><br><br>จัดอันดับ</div>
+        </div>
+    </div>
+
+    <div id="map" class="page">
+        <h3 style="margin-top: 0;"><i class="fas fa-map-marked-alt"></i> พิกัดตู้ Save & Cycle</h3>
+        <div id="map-box"></div>
+        <div id="loc-list"></div>
+    </div>
+
+    <div id="gift" class="page">
+        <h3 style="margin-top: 0;">คลังของรางวัล</h3>
+        <div style="background: linear-gradient(135deg, var(--secondary), #ff6b81); color: white; padding: 25px; border-radius: 25px; text-align: center; margin-bottom: 20px; box-shadow: 0 4px 15px rgba(255,133,162,0.3);">
+            <p style="margin: 0; opacity: 0.9; font-size: 0.9rem;">แต้มที่คุณใช้ได้</p>
+            <div style="font-size: 2.5rem; font-weight: 700;" id="gift-pts">0</div>
+        </div>
+        <div id="gift-items-container"></div>
+    </div>
+
+    <div id="team" class="page">
+        <div style="background: linear-gradient(135deg, var(--primary), var(--info)); color: white; padding: 40px 20px; border-radius: 30px; text-align: center; margin-bottom: 25px;">
+            <i class="fas fa-users-cog fa-4x" style="margin-bottom: 15px;"></i>
+            <h2 style="margin: 0;">Team 7</h2>
+            <p style="margin: 5px 0 0; opacity: 0.8;">นักเรียนชั้นมัธยมศึกษาปีที่ 4/6</p>
+        </div>
+        <div class="loc-item" style="border-left-color: var(--primary);"><span>น.ส.วาสิณี พระฮึด</span> <b>เลขที่ 8</b></div>
+        <div class="loc-item" style="border-left-color: var(--info);"><span>นายธนเทพ ฤทธิไพโรจน์</span> <b>เลขที่ 10</b></div>
+        <div class="loc-item" style="border-left-color: var(--secondary);"><span>น.ส.โสภิตนภา พูลภาพ</span> <b>เลขที่ 24</b></div>
+        <div class="loc-item" style="border-left-color: #9B59B6;"><span>นายกันตวัฒน์ เพียแก้ว</span> <b>เลขที่ 30</b></div>
+        <div class="loc-item" style="border-left-color: var(--warning);"><span>น.ส.ชลธิชา แสนทวีสุข</span> <b>เลขที่ 34</b></div>
+    </div>
+
+    <div class="modal" id="main-modal">
+        <div class="modal-card" id="modal-content"></div>
+    </div>
+
+    <nav>
+        <div onclick="navTo('home')" id="n-home" class="active-nav"><i class="fas fa-home fa-lg"></i><br>Home</div>
+        <div onclick="navTo('map')" id="n-map"><i class="fas fa-map-marker-alt fa-lg"></i><br>Map</div>
+        <div onclick="navTo('gift')" id="n-gift"><i class="fas fa-gift fa-lg"></i><br>Gift</div>
+        <div onclick="navTo('team')" id="n-team"><i class="fas fa-user-friends fa-lg"></i><br>Team</div>
+    </nav>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // --- Global Data & State (รายละเอียดเดิมครบ) ---
+    let myPts = 0;
+    let myCO2 = 0;
+    const myCoords = [15.2287, 104.8564]; 
+
+    // [จุดแก้ไขที่ 4] เพิ่มข้อมูลสถานะตู้
+    const ubonSpots = [
+        { n: "ตู้ทุ่งศรีเมือง (หน้าศาลหลักเมือง)", p: [15.2287, 104.8564], tag: "X2", color: "#FF4757", status: "เปิดให้บริการ" },
+        { n: "ตู้เซ็นทรัล อุบลฯ (ลานหน้าห้าง)", p: [15.2195, 104.8322], tag: "New", color: "#2F3542", status: "ปิดให้บริการ" },
+        { n: "ตู้ ม.อุบลฯ (หน้าโรงอาหารกลาง)", p: [15.1190, 104.9030], tag: "Popular", color: "#FFA502", status: "เปิดให้บริการ" },
+        { n: "ตู้ตลาดวารินชำราบ", p: [15.1985, 104.8585], tag: "X2", color: "#FF4757", status: "เปิดให้บริการ" }
+    ];
+
+    const giftItems = [
+        { n: "ส่วนลด Cafe Amazon 15.-", cost: 300, icon: "coffee" },
+        { n: "คูปองส่วนลด PTT Station 20.-", cost: 400, icon: "gas-pump" },
+        { n: "บัตรรับประทาน ก๋วยจั๊บดับเพลิง ฟรี!", cost: 800, icon: "utensils" },
+        { n: "ตั๋วหนัง SF Cinema Central Ubon", cost: 1500, icon: "ticket-alt" },
+        { n: "โอนแต้มให้เพื่อน (UBON Share)", cost: 0, isSpecial: true, icon: "share-alt" }
+    ];
+
+    function showAuth(page) {
+        document.querySelectorAll('.auth-overlay').forEach(el => el.style.display = 'none');
+        document.getElementById('auth-' + page).style.display = 'flex';
+    }
+
+    // [จุดแก้ไขที่ 1] สแกน QR และ Scan Line
+    function simulateAuthLogin(method) {
+        openModal(`
+            <div class="scan-container">
+                <div class="scan-line"></div>
+                <div class="scan-bg-icon"><i class="fas fa-qrcode"></i></div>
+                <i class="fas fa-qrcode fa-6x" style="color:var(--primary); margin-top:60px; position:relative; z-index:5;"></i>
+            </div>
+            <h3 style="color:#333;">กำลังยืนยันตัวตน...</h3>
+            <p style="font-size:0.8rem; color:#999;">เชื่อมต่อระบบคลาวด์ Save & Cycle อุบลฯ</p>
+        `);
+        setTimeout(() => { closeModal(); doLogin(false); }, 2200);
+    }
+
+    function doLogin(isNewUser) {
+        const idInput = document.getElementById('user-id-input').value;
+        const finalID = idInput || "UBON-" + Math.floor(1000 + Math.random() * 9000);
+        document.getElementById('display-id').innerText = "ID: " + finalID;
+        if(isNewUser) { myPts = 0; myCO2 = 0; } else {
+            myPts = Math.floor(Math.random() * 451) + 50;
+            myCO2 = (myPts * 0.0085);
+        }
+        document.querySelectorAll('.auth-overlay').forEach(el => el.style.display = 'none');
+        updateAllUI();
+    }
+
+    function confirmLogout() { if(confirm("ต้องการออกจากระบบ?")) showAuth('start'); }
+
+    function updateAllUI() {
+        document.getElementById('pts-val').innerText = myPts.toLocaleString();
+        document.getElementById('gift-pts').innerText = myPts.toLocaleString();
+        document.getElementById('co2-val').innerText = "ช่วยโลกสะสม: " + myCO2.toFixed(2) + " kg/CO2";
+        const progress = Math.min((myPts / 2000) * 100, 100);
+        document.getElementById('p-bar').style.width = progress + "%";
+        if(myPts >= 100) document.getElementById('badge-pro').classList.add('active');
+        if(myCO2 >= 5) document.getElementById('badge-hero').classList.add('active');
+    }
+
+    function navTo(id) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active-page'));
+        document.getElementById(id).classList.add('active-page');
+        document.querySelectorAll('nav div').forEach(d => d.classList.remove('active-nav'));
+        document.getElementById('n-' + id).classList.add('active-nav');
+        if(id === 'map') initMap();
+        if(id === 'gift') renderGifts();
+    }
+
+    // [จุดแก้ไขที่ 3] ข้อความเหรียญรางวัลแสดงความสำเร็จ/ไม่สำเร็จ
+    function openBadge(type) {
+        let content = "";
+        if(type === 'seed') {
+            content = "<h3>🌱 เหรียญต้นกล้า</h3><p>ยินดีด้วยคุณทำสำเร็จแล้ว! ขอบคุณที่เริ่มต้นก้าวแรกในการแยกขยะกับเรา</p>";
+        } else if(type === 'pro') {
+            if(myPts >= 100) {
+                content = "<h3>🏅 เหรียญมือโปร</h3><p>ยินดีด้วยคุณทำสำเร็จแล้ว! คุณสะสมแต้มครบ 100 แต้มแรก</p>";
+            } else {
+                content = "<h3>🏅 เหรียญมือโปร</h3><p>คุณยังทำไม่สำเร็จ พยายามสะสมแต้มให้ถึง 100 เพื่อรับเหรียญนี้</p>";
+            }
+        } else if(type === 'hero') {
+            if(myCO2 >= 5) {
+                content = "<h3>👑 เหรียญฮีโร่</h3><p>ยินดีด้วยคุณทำสำเร็จแล้ว! คุณช่วยลดก๊าซ CO2 ได้มากกว่า 5 kg</p>";
+            } else {
+                content = "<h3>👑 เหรียญฮีโร่</h3><p>คุณยังทำไม่สำเร็จ ช่วยโลกด้วยการทิ้งขยะอีกนิดให้ถึง 5 kg CO2 นะ</p>";
+            }
+        }
+        openModal(content + `<button class="btn-main" style="background:#eee; margin-top:15px;" onclick="closeModal()">ปิดหน้าต่าง</button>`);
+    }
+
+    function runScanner() {
+    // 1. เริ่มจำลองการสแกน (UI ขั้นต้น)
+    openModal(`
+        <div class="scan-container" style="border-color: var(--primary)">
+            <div class="scan-line"></div>
+            <div class="scan-bg-icon"><i class="fas fa-microchip"></i></div>
+            <i class="fas fa-expand fa-6x" style="color: rgba(255,255,255,0.2); margin-top: 50px;"></i>
+            <div id="scan-status-text" style="position: absolute; bottom: 10px; width: 100%; color: var(--primary); font-size: 0.8rem; font-weight: 600;">
+                กำลังค้นหาวัตถุ...
+            </div>
+        </div>
+        <h3 id="ai-title">AI Vision System</h3>
+        <p id="ai-desc" style="color:#666; font-size:0.9rem;">กรุณาวางขยะให้ตรงช่องรับ</p>
+    `);
+    
+    // 2. จำลองการวิเคราะห์ (วินาทีที่ 1.5)
+    setTimeout(() => {
+        const titleEl = document.getElementById('ai-title');
+        const statusEl = document.getElementById('scan-status-text');
+        if(titleEl) {
+            titleEl.innerText = "ตรวจพบวัตถุ!";
+            titleEl.style.color = "#5DADE2"; // สีฟ้า Info
+        }
+        if(statusEl) {
+            statusEl.innerText = "กำลังวิเคราะห์โครงสร้างวัสดุ...";
+            statusEl.style.color = "#F7DC6F"; // สีเหลือง Warning
+        }
+    }, 1500);
+
+    // 3. แสดงผลลัพธ์และเพิ่มแต้มจริง (วินาทีที่ 3.5)
+    setTimeout(() => {
+        const wasteTypes = [
+            { n: "ขวดน้ำดื่ม PET (ใส)", p: 20, c: 0.12 },
+            { n: "กระป๋องอลูมิเนียม", p: 45, c: 0.38 },
+            { n: "ขวดแก้วสีชา", p: 15, c: 0.08 },
+            { n: "กล่องนม / UHT", p: 10, c: 0.05 }
+        ];
+        
+        // สุ่มขยะจากรายการ
+        const result = wasteTypes[Math.floor(Math.random() * wasteTypes.length)];
+        
+        // อัปเดตตัวแปรคะแนน (ใช้ตัวแปรเดิมในระบบของคุณ)
+        myPts += result.p;
+        myCO2 += result.c;
+        
+        // เรียกฟังก์ชันอัปเดตหน้าจอ (ฟังก์ชันเดิมของคุณ)
+        updateAllUI();
+
+        // แสดงหน้าจอสรุปผล
+        openModal(`
+            <div style="background:var(--primary); color:white; width:80px; height:80px; border-radius:50%; display:flex; align-items:center; justify-content:center; margin: 0 auto 15px; box-shadow: 0 5px 15px rgba(88,214,141,0.4);">
+                <i class="fas fa-check fa-2x"></i>
+            </div>
+            <h2 style="margin:0; color:#333;">วิเคราะห์สำเร็จ!</h2>
+            <p style="color:#888; font-size:0.9rem; margin-top:5px;">ประเภท: ${result.n}</p>
+            
+            <div style="background:#f9f9f9; padding:20px; border-radius:20px; margin:20px 0; border: 1px dashed #ddd;">
+                <div style="font-size:1.8rem; font-weight:700; color:var(--primary);">+${result.p} แต้ม</div>
+                <div style="font-size:0.8rem; color:#2ECC71; font-weight:500;">
+                    <i class="fas fa-leaf"></i> ลด CO2 ได้ ${result.c.toFixed(2)} kg
+                </div>
+            </div>
+            
+            <button class="btn-main" style="background:var(--primary); color:white; box-shadow: 0 4px 0 #48b877;" onclick="closeModal()">
+                สะสมแต้มต่อ
+            </button>
+        `);
+    }, 3500);
+}
+
+    function checkRank() { alert("🏆 อันดับของคุณคือ: #" + (Math.floor(Math.random()*40)+3) + " ของอุบลราชธานี"); }
+
+    function renderGifts() {
+        const container = document.getElementById('gift-items-container');
+        container.innerHTML = "";
+        giftItems.forEach((item, idx) => {
+            container.innerHTML += `<div class="loc-item" style="border-left-color: ${item.isSpecial ? 'var(--info)' : 'var(--secondary)'}"><div style="display:flex; align-items:center; gap:12px;"><div style="width:40px; height:40px; background:#f5f5f5; border-radius:10px; display:flex; align-items:center; justify-content:center;"><i class="fas fa-${item.icon}"></i></div><div><b>${item.n}</b><br><small>${item.isSpecial ? 'โอนให้เพื่อน' : item.cost + ' แต้ม'}</small></div></div><button class="btn-main" style="width:auto; padding:8px 15px; font-size:0.8rem; background:${item.isSpecial ? 'var(--info)' : 'var(--secondary)'}; color:white" onclick="handleRedeem(${idx})">${item.isSpecial ? 'เลือก' : 'แลก'}</button></div>`;
+        });
+    }
+
+    function handleRedeem(idx) {
+        const item = giftItems[idx];
+        if(item.isSpecial) {
+            const t = prompt("Member ID:"); const a = prompt("จำนวนแต้ม:");
+            if(a > 0 && a <= myPts) { myPts -= parseInt(a); updateAllUI(); renderGifts(); alert("โอนสำเร็จ!"); }
+        } else {
+            if(myPts >= item.cost) { if(confirm("แลก " + item.n + "?")) { myPts -= item.cost; updateAllUI(); renderGifts(); alert("แลกสำเร็จ!"); } }
+            else { alert("แต้มของคุณไม่พอ"); }
+        }
+    }
+
+    // [จุดแก้ไขที่ 4] แผนที่: เพิ่มสถานะ เปิด/ปิด และปุ่มนำทาง
+    let map;
+    function initMap() {
+        if(map) return;
+        map = L.map('map-box').setView(myCoords, 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+        const list = document.getElementById('loc-list');
+        list.innerHTML = "";
+        ubonSpots.forEach(spot => {
+            L.marker(spot.p).addTo(map).bindPopup(`<b>${spot.n}</b><br>${spot.status}`);
+            const isOpen = spot.status === "เปิดให้บริการ";
+            list.innerHTML += `
+                <div class="loc-item">
+                    <div>
+                        <b>${spot.n} <span class="tag" style="background:${spot.color}">${spot.tag}</span></b><br>
+                        <span class="status-badge ${isOpen?'st-on':'st-off'}">${isOpen?'● เปิดให้บริการ':'● ปิดให้บริการ'}</span>
+                    </div>
+                    <button class="btn-nav-go" onclick="window.open('https://www.google.com/maps/dir/?api=1&destination=${spot.p[0]},${spot.p[1]}')">นำทาง</button>
+                </div>`;
+        });
+    }
+
+    function openModal(html) { document.getElementById('modal-content').innerHTML = html; document.getElementById('main-modal').style.display = 'flex'; }
+    function closeModal() { document.getElementById('main-modal').style.display = 'none'; }
+</script>
+</body>
+</html>
